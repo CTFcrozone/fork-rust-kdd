@@ -56,7 +56,9 @@ fn exec_build(root_dir: &str, argc: &ArgMatches, docker_build: bool) -> Result<(
 	let blocks = argc.value_of("blocks").map(|v| v.split(",").into_iter().collect::<Vec<&str>>());
 	let blocks = blocks.as_ref().map(|v| &v[..]);
 
-	kdd.build(blocks, docker_build)?;
+	let build_ctx = argc.value_of("build-ctx");
+
+	kdd.build(blocks, docker_build, build_ctx)?;
 
 	Ok(())
 }

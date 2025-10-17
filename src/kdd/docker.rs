@@ -2,18 +2,35 @@
 // kdd::docker - handle all docker actions
 ////
 
+use std::path::PathBuf;
+
 use super::{error::KddError, realm::Realm, Block, Kdd};
 use crate::utils::exec_cmd_args;
 
 impl Kdd {
 	// e.g., docker build --rm -t localhost:5000/cstar-db:DROP-002-SNAPSHOT .
-	pub fn d_build_block(&self, block: &Block) -> Result<(), KddError> {
-		let cwd = self.get_block_dir(&block);
+	pub fn d_build_block(&self, block: &Block, build_ctx: Option<&str>) -> Result<(), KddError> {
+		let cwd = match build_ctx {
+			Some(path) => PathBuf::from(path),
+			None => self.dir.clone(),
+		};
 
 		let image_uri = &self.image_uri(block, None);
+		let dockerfile = self.get_block_dir(block).join("Dockerfile");
+		let dockerfile_relative = dockerfile
+			.strip_prefix(&cwd)
+			.map_err(|_| {
+				KddError::FailDockerBuilder(format!(
+					"Dockerfile {} is not inside build context {}",
+					dockerfile.display(),
+					cwd.display()
+				))
+			})?
+			.to_str()
+			.ok_or_else(|| KddError::FailDockerBuilder("Invalid Dockerfile path".into()))?;
 
 		// exec command
-		let args = &["build", "--rm", "-t", &image_uri, "."];
+		let args = &["build", "--rm", "-t", &image_uri, "-f", dockerfile_relative, "."];
 
 		match exec_cmd_args(Some(&cwd), "docker", args) {
 			Ok(_) => Ok(()),
@@ -43,10 +60,7 @@ impl Kdd {
 		// make sure the tags exist
 		exec_cmd_args(Some(cwd), "docker", &["tag", local_image_uri, remote_image_uri])?;
 
-		match (
-			realm.is_local_registry(),
-			exec_cmd_args(Some(cwd), "docker", &["push", remote_image_uri]),
-		) {
+		match (realm.is_local_registry(), exec_cmd_args(Some(cwd), "docker", &["push", remote_image_uri])) {
 			// push successful, just forward Ok(())
 			(_, Ok(_)) => {
 				println!("====== /Pushing image {} : {} - DONE\n", local_image_uri, remote_image_uri);

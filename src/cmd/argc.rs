@@ -39,6 +39,12 @@ fn sub_dbuild() -> Command<'static> {
 	Command::new("dbuild")
 		.about("Build and docker build one or more block")
 		.arg(Arg::new("blocks").help("Comma delimited block names (no space)"))
+		.arg(
+			Arg::new("build-ctx")
+				.long("build-ctx")
+				.takes_value(true)
+				.help("Optional Docker build context directory (defaults to workspace root)"),
+		)
 		.arg(arg_root_dir())
 }
 

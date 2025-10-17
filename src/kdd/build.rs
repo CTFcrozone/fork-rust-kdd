@@ -86,7 +86,7 @@ impl Kdd {
 	}
 
 	#[tokio::main(flavor = "current_thread")]
-	pub async fn build(&self, names: Option<&[&str]>, docker_build: bool) -> Result<(), KddError> {
+	pub async fn build(&self, names: Option<&[&str]>, docker_build: bool, build_ctx: Option<&str>) -> Result<(), KddError> {
 		let (blocks_to_build, block_by_name) = self.blocks_for_names(names, docker_build)?;
 
 		// we get the current realm to the automatic dpush when local (desktop)
@@ -168,7 +168,7 @@ impl Kdd {
 
 			if docker_build {
 				println!("======  Docker Build for '{}' ", block.name);
-				self.d_build_block(block)?;
+				self.d_build_block(block, build_ctx)?;
 				println!("====== /Docker Build for '{}' DONE ", block.name);
 
 				if push_to_local_registry {
