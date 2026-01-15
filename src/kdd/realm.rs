@@ -8,6 +8,7 @@ use super::{
 	Kdd,
 };
 use crate::utils::yamls::{as_bool, as_string, as_strings, to_string};
+use glob::glob;
 use std::{
 	collections::{HashMap, HashSet},
 	fs::read_dir,
@@ -71,7 +72,7 @@ impl Realm {
 		self.profile.as_deref().unwrap_or("default").to_string()
 	}
 
-	pub fn k8s_files(&self, names: Option<&[&str]>) -> Vec<PathBuf> {
+	pub fn k8s_files(&self, names: Option<&[&str]>) -> Result<Vec<PathBuf>, KddError> {
 		let mut yaml_paths: Vec<PathBuf> = Vec::new();
 
 		// if we have a names above
@@ -97,17 +98,13 @@ impl Realm {
 			let mut stems_set: HashSet<String> = HashSet::new();
 
 			for yaml_dir in &self.yaml_dirs {
-				if let Ok(paths) = read_dir(yaml_dir) {
-					for path in paths {
-						if let Ok(path) = path {
-							let path = path.path();
-							if let (Some(stem), Some(ext)) =
-								(path.file_stem().map(|v| v.to_str()).flatten(), path.extension().map(|v| v.to_str()).flatten())
-							{
-								if path.is_file() && ext.to_lowercase() == "yaml" && !stems_set.contains(stem) {
-									stems_set.insert(stem.to_string());
-									yaml_paths.push(path);
-								}
+				let pattern = format!("{}/**/*.yaml", yaml_dir.display());
+				for entry in glob(&pattern)? {
+					if let Ok(path) = entry {
+						if let Some(stem) = path.file_stem().and_then(|s| s.to_str()) {
+							if !stems_set.contains(stem) {
+								stems_set.insert(stem.to_string());
+								yaml_paths.push(path);
 							}
 						}
 					}
@@ -118,7 +115,7 @@ impl Realm {
 		// Note: Should be ok to be lossy here
 		yaml_paths.sort_by_key(|v| v.file_stem().unwrap().to_string_lossy().to_string());
 
-		yaml_paths
+		Ok(yaml_paths)
 	}
 
 	pub fn k8s_out_dir(&self) -> PathBuf {
@@ -260,11 +257,7 @@ impl Kdd {
 
 // region:    Utils
 fn tr_print(sel: bool, realm: &str, typ: &str, prj: &str, ctx: &str) {
-	let sel = if sel {
-		"*"
-	} else {
-		" "
-	};
+	let sel = if sel { "*" } else { " " };
 	println!("{}  {: <12}{: <14}{: <20}{}", sel, realm, typ, prj, ctx);
 }
 // endregion: Utils

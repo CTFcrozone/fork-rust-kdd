@@ -1,3 +1,4 @@
+use glob::{GlobError, PatternError};
 use handlebars::TemplateError;
 use thiserror::Error;
 
@@ -79,6 +80,9 @@ pub enum KddError {
 
 	#[error(transparent)]
 	IOError(#[from] std::io::Error),
+
+	#[error(transparent)]
+	Glob(#[from] PatternError),
 
 	#[error(transparent)]
 	YamlError(#[from] yaml_rust::ScanError),

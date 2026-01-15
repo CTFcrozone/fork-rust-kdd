@@ -37,7 +37,7 @@ impl Kdd {
 		}
 		let hbs: Handlebars = Handlebars::new();
 
-		for src_file in k8s_files {
+		for src_file in k8s_files? {
 			if let Some(file_name) = src_file.file_name().map(|v| v.to_str()).flatten() {
 				// -- render the content
 				let src_file_rel_path = diff_paths(&src_file, &self.dir).unwrap();
@@ -59,11 +59,7 @@ impl Kdd {
 
 				let out_file_rel_path = diff_paths(&out_path, &self.dir).unwrap();
 				if print_full {
-					println!(
-						"{:<28}>>>  {}",
-						src_file_rel_path.to_string_lossy(),
-						out_file_rel_path.to_string_lossy()
-					);
+					println!("{:<28}>>>  {}", src_file_rel_path.to_string_lossy(), out_file_rel_path.to_string_lossy());
 				}
 				k8s_out_files.push(out_path);
 			}
