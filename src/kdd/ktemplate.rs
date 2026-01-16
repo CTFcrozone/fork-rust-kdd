@@ -4,7 +4,7 @@
 
 use std::{
 	collections::HashMap,
-	fs::{create_dir_all, read_to_string, File},
+	fs::{create_dir, create_dir_all, read_to_string, File},
 	io::Write,
 	path::PathBuf,
 };
@@ -36,33 +36,39 @@ impl Kdd {
 			println!("---  Rendering yaml files");
 		}
 		let hbs: Handlebars = Handlebars::new();
-
 		for src_file in k8s_files? {
-			if let Some(file_name) = src_file.file_name().map(|v| v.to_str()).flatten() {
-				// -- render the content
-				let src_file_rel_path = diff_paths(&src_file, &self.dir).unwrap();
-				let src_content = read_to_string(&src_file)?;
-
-				let out_content = match self.k_render_file(&hbs, &src_content, &merged_vars) {
-					Ok(v) => v,
-					Err(ex) => {
-						return Err(KddError::KtemplateFailRender(
-							src_file_rel_path.to_string_lossy().to_string(),
-							ex.to_string(),
-						))
-					}
-				};
-
-				let out_path = out_dir.join(file_name);
-				let mut out_file = File::create(&out_path)?;
-				out_file.write_all(out_content.as_bytes())?;
-
-				let out_file_rel_path = diff_paths(&out_path, &self.dir).unwrap();
-				if print_full {
-					println!("{:<28}>>>  {}", src_file_rel_path.to_string_lossy(), out_file_rel_path.to_string_lossy());
+			let src_file_rel_path = self.get_relative_path_in_yaml_dirs(realm, &src_file)?;
+			let out_path = out_dir.join(&src_file_rel_path);
+			if let Some(parent) = out_path.parent() {
+				if !parent.is_dir() {
+					create_dir_all(parent)?;
 				}
-				k8s_out_files.push(out_path);
 			}
+
+			let src_content = read_to_string(&src_file)?;
+
+			let out_content = match self.k_render_file(&hbs, &src_content, &merged_vars) {
+				Ok(v) => v,
+				Err(ex) => {
+					return Err(KddError::KtemplateFailRender(
+						src_file_rel_path.to_string_lossy().to_string(),
+						ex.to_string(),
+					))
+				}
+			};
+
+			let mut out_file = File::create(&out_path)?;
+			out_file.write_all(out_content.as_bytes())?;
+
+			let out_file_rel_path = diff_paths(&out_path, &self.dir).unwrap();
+			if print_full {
+				println!("{:<28}>>>  {}", src_file_rel_path.to_string_lossy(), out_file_rel_path.to_string_lossy());
+			}
+			k8s_out_files.push(out_path);
+			// if let Some(file_name) = src_file.file_name().map(|v| v.to_str()).flatten() {
+			// 	// -- render the content
+
+			// }
 		}
 		if print_full {
 			println!("--- /Rendering yaml files - DONE\n");
@@ -71,6 +77,19 @@ impl Kdd {
 		}
 
 		Ok(k8s_out_files)
+	}
+
+	fn get_relative_path_in_yaml_dirs(&self, realm: &Realm, src_file: &PathBuf) -> Result<PathBuf, KddError> {
+		let src_file_abs = src_file.canonicalize().unwrap_or_else(|_| src_file.clone());
+
+		for yaml_dir in realm.yaml_dirs() {
+			let yaml_dir_abs = yaml_dir.canonicalize().unwrap_or_else(|_| yaml_dir.clone());
+			if let Ok(rel_path) = src_file_abs.strip_prefix(yaml_dir_abs) {
+				return Ok(rel_path.to_path_buf());
+			}
+		}
+
+		Err(KddError::PathError(format!("{}", src_file.display())))
 	}
 
 	fn k_render_file(&self, hbs: &Handlebars<'_>, src_content: &str, vars: &HashMap<String, String>) -> Result<String, RenderError> {

@@ -68,6 +68,10 @@ impl Realm {
 			.unwrap_or(true)
 	}
 
+	pub fn yaml_dirs(&self) -> &Vec<PathBuf> {
+		&self.yaml_dirs
+	}
+
 	pub fn profile(&self) -> String {
 		self.profile.as_deref().unwrap_or("default").to_string()
 	}

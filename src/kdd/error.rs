@@ -1,3 +1,5 @@
+use std::path::StripPrefixError;
+
 use glob::{GlobError, PatternError};
 use handlebars::TemplateError;
 use thiserror::Error;
@@ -23,6 +25,9 @@ pub enum KddError {
 
 	#[error("kdd.yaml failed to parse. Cause: {0}")]
 	KdevFailToParseInvalid(String),
+
+	#[error("Could not determine relative path for {0}")]
+	PathError(String),
 
 	#[error("kdd.yaml must have a system property")]
 	NoSystem,
@@ -92,6 +97,9 @@ pub enum KddError {
 
 	#[error(transparent)]
 	JsonError(#[from] serde_json::Error),
+
+	#[error(transparent)]
+	StripPrefix(#[from] StripPrefixError),
 
 	#[error("Cannot execute builder - cause: {0} ")]
 	CannotExecute(String),
